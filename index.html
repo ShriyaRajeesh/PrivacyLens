@@ -1,0 +1,824 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PrivacyLens — Browser Privacy Analyzer</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,300&family=DM+Mono:wght@400;500&family=Fraunces:ital,opsz,wght@0,9..144,300;1,9..144,300&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --white:   #ffffff;
+  --off:     #f7f6f3;
+  --stone:   #eceae4;
+  --border:  #dddbd4;
+  --muted:   #8c8a82;
+  --ink:     #1c1b18;
+  --ink2:    #3a3935;
+  --red:     #c0392b;
+  --amber:   #c97b1a;
+  --green:   #1e7e4a;
+  --blue:    #1d5fa8;
+  --red-bg:  #fdf2f1;
+  --amb-bg:  #fdf7ed;
+  --grn-bg:  #f0faf4;
+  --blu-bg:  #f0f5fc;
+  --sans:    'DM Sans', system-ui, sans-serif;
+  --mono:    'DM Mono', 'Courier New', monospace;
+  --serif:   'Fraunces', Georgia, serif;
+}
+
+html { font-size: 15px; }
+body {
+  font-family: var(--sans);
+  background: var(--white);
+  color: var(--ink);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+.wrap { max-width: 1080px; margin: 0 auto; padding: 0 32px; }
+
+/* ── Top bar ── */
+.topbar {
+  border-bottom: 1px solid var(--border);
+  padding: 14px 0;
+}
+.topbar-inner { display: flex; align-items: center; justify-content: space-between; }
+.brand { display: flex; align-items: baseline; gap: 8px; }
+.brand-name {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 300;
+  font-size: 20px;
+  letter-spacing: -0.3px;
+}
+.brand-tag { font-size: 12px; color: var(--muted); }
+.topbar-right { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+/* ── Hero ── */
+.hero { padding: 56px 0 44px; border-bottom: 1px solid var(--border); }
+.hero-eyebrow {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 16px;
+}
+.hero-h1 {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 300;
+  font-size: 48px;
+  line-height: 1.1;
+  letter-spacing: -1px;
+  max-width: 560px;
+  margin-bottom: 12px;
+}
+.hero-h1 em { font-style: normal; color: var(--muted); }
+.hero-sub {
+  font-size: 15px;
+  color: var(--muted);
+  max-width: 480px;
+  line-height: 1.6;
+  margin-bottom: 32px;
+  font-weight: 300;
+}
+.url-row {
+  display: flex;
+  align-items: stretch;
+  max-width: 620px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--white);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.url-row:focus-within {
+  border-color: var(--ink);
+  box-shadow: 0 0 0 3px rgba(28,27,24,0.07);
+}
+.url-prefix {
+  display: flex;
+  align-items: center;
+  padding: 0 14px;
+  background: var(--off);
+  border-right: 1px solid var(--border);
+  font-family: var(--mono);
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  user-select: none;
+}
+.url-input {
+  flex: 1;
+  border: none;
+  outline: none;
+  padding: 13px 16px;
+  font-family: var(--mono);
+  font-size: 13px;
+  color: var(--ink);
+  background: transparent;
+}
+.url-input::placeholder { color: #b8b6ae; }
+.scan-btn {
+  border: none;
+  background: var(--ink);
+  color: var(--white);
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  padding: 0 22px;
+  cursor: pointer;
+  transition: background 0.15s;
+  white-space: nowrap;
+}
+.scan-btn:hover { background: var(--ink2); }
+.scan-btn:disabled { background: #aaa; cursor: not-allowed; }
+
+/* ── Pipeline ── */
+.pipeline-strip { display: none; padding: 20px 0; border-bottom: 1px solid var(--border); }
+.pipeline-strip.show { display: block; }
+.pipe-label {
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+  margin-bottom: 14px;
+}
+.pipe-steps { display: flex; align-items: center; overflow-x: auto; }
+.pipe-step { display: flex; align-items: center; }
+.pipe-node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--white);
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.pipe-node-num { font-family: var(--mono); font-size: 11px; color: var(--muted); min-width: 16px; }
+.pipe-node-name { font-size: 12px; font-weight: 500; color: var(--muted); }
+.pipe-step.active .pipe-node { border-color: var(--ink); background: var(--off); }
+.pipe-step.active .pipe-node-name,
+.pipe-step.active .pipe-node-num { color: var(--ink); }
+.pipe-step.done .pipe-node { background: var(--grn-bg); }
+.pipe-step.done .pipe-node-name,
+.pipe-step.done .pipe-node-num { color: var(--green); }
+.pipe-arrow { width: 24px; height: 1px; background: var(--border); flex-shrink: 0; }
+.pipe-step.active .pipe-node::after {
+  content: '';
+  width: 5px; height: 5px;
+  border-radius: 50%;
+  background: var(--ink);
+  animation: blink 1s infinite;
+  margin-left: 2px;
+}
+@keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+/* ── Dashboard ── */
+.dashboard { display: none; padding: 36px 0 64px; }
+.dashboard.show { display: block; animation: rise 0.35s ease; }
+@keyframes rise { from{opacity:0;transform:translateY(12px)} to{opacity:1;transform:translateY(0)} }
+
+.dash-meta {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  margin-bottom: 28px;
+  gap: 24px;
+  flex-wrap: wrap;
+}
+.dash-domain { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-bottom: 4px; }
+.dash-title {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 300;
+  font-size: 28px;
+  letter-spacing: -0.5px;
+}
+.dash-time { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 6px; }
+
+.risk-pill {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  padding: 14px 20px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--off);
+  flex-shrink: 0;
+}
+.risk-score-block { text-align: center; }
+.risk-score-num { font-family: var(--mono); font-size: 30px; font-weight: 500; line-height: 1; }
+.risk-score-denom { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+.risk-verdict-label { font-size: 11px; text-transform: uppercase; letter-spacing: 0.1em; font-weight: 500; color: var(--muted); margin-bottom: 2px; }
+.risk-verdict-val { font-size: 16px; font-weight: 600; letter-spacing: -0.2px; }
+.risk-pill.high   { background: var(--red-bg); border-color: #e8c4c2; }
+.risk-pill.medium { background: var(--amb-bg); border-color: #e8d8b8; }
+.risk-pill.low    { background: var(--grn-bg); border-color: #b8ddc8; }
+.risk-pill.high  .risk-score-num, .risk-pill.high  .risk-verdict-val { color: var(--red);   }
+.risk-pill.medium .risk-score-num,.risk-pill.medium .risk-verdict-val { color: var(--amber); }
+.risk-pill.low   .risk-score-num, .risk-pill.low   .risk-verdict-val { color: var(--green); }
+
+.section-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 10px;
+  margin-top: 28px;
+}
+
+/* Stats row */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(4,1fr);
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+.stat-cell { background: var(--white); padding: 20px 22px; }
+.stat-n {
+  font-family: var(--mono);
+  font-size: 28px;
+  font-weight: 500;
+  letter-spacing: -1px;
+  line-height: 1;
+  margin-bottom: 5px;
+}
+.stat-l { font-size: 12px; color: var(--muted); }
+
+/* Grid panels */
+.grid2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1px;
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 1px;
+}
+.grid2-full {
+  background: var(--border);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+  margin-bottom: 1px;
+}
+.panel { background: var(--white); }
+.panel-head {
+  padding: 14px 22px;
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.panel-title { font-size: 13px; font-weight: 600; }
+.panel-count {
+  font-family: var(--mono);
+  font-size: 11px;
+  color: var(--muted);
+  background: var(--off);
+  padding: 3px 8px;
+  border-radius: 3px;
+}
+
+/* Tracker rows */
+.t-row {
+  display: grid;
+  grid-template-columns: 14px 1fr auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 11px 22px;
+  border-bottom: 1px solid var(--stone);
+  font-size: 13px;
+  transition: background 0.1s;
+}
+.t-row:last-child { border-bottom: none; }
+.t-row:hover { background: var(--off); }
+.t-dot { width: 7px; height: 7px; border-radius: 50%; flex-shrink: 0; }
+.t-name { font-weight: 500; }
+.t-domain { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-top: 1px; }
+.t-cat {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  padding: 2px 8px;
+  border-radius: 3px;
+}
+.cat-analytics   { background: #eef2fb; color: #2c5aa0; }
+.cat-ads         { background: var(--red-bg); color: var(--red); }
+.cat-social      { background: #edf7f0; color: #1a7a42; }
+.cat-fingerprint { background: var(--amb-bg); color: #9a5c10; }
+.t-risk { font-family: var(--mono); font-size: 10px; color: var(--muted); letter-spacing: 1px; }
+
+/* Cookie rows */
+.c-row {
+  display: grid;
+  grid-template-columns: 1fr auto auto auto;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 22px;
+  border-bottom: 1px solid var(--stone);
+  font-size: 13px;
+}
+.c-row:last-child { border-bottom: none; }
+.c-row:hover { background: var(--off); }
+.c-name { font-family: var(--mono); font-size: 12px; }
+.c-tag {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 2px 7px;
+  border-radius: 3px;
+  white-space: nowrap;
+}
+.tag-3rd { background: var(--red-bg); color: var(--red); }
+.tag-1st { background: var(--off); color: var(--muted); }
+.tag-sec { background: var(--grn-bg); color: var(--green); }
+.tag-ins { background: var(--red-bg); color: var(--red); }
+.tag-per { background: var(--amb-bg); color: var(--amber); }
+.tag-ses { background: var(--off); color: var(--muted); }
+
+/* Category bars */
+.cat-bars { padding: 4px 22px 16px; }
+.cat-bar-row {
+  display: grid;
+  grid-template-columns: 90px 1fr 28px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 0;
+}
+.cat-bar-lbl { font-size: 12px; text-transform: capitalize; color: var(--ink2); }
+.cat-bar-track { height: 5px; background: var(--stone); border-radius: 2px; overflow: hidden; }
+.cat-bar-fill { height: 100%; border-radius: 2px; }
+.cat-bar-n { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
+
+/* Risk breakdown */
+.risk-row {
+  display: grid;
+  grid-template-columns: 130px 1fr 48px;
+  align-items: center;
+  gap: 16px;
+  padding: 11px 22px;
+  border-bottom: 1px solid var(--stone);
+}
+.risk-row:last-child { border-bottom: none; }
+.risk-row-name { font-size: 13px; color: var(--ink2); }
+.risk-track { height: 4px; background: var(--stone); border-radius: 2px; overflow: hidden; }
+.risk-fill { height: 100%; border-radius: 2px; transition: width 0.8s cubic-bezier(.4,0,.2,1); }
+.risk-row-val { font-family: var(--mono); font-size: 12px; color: var(--muted); text-align: right; }
+
+/* Cross-site table */
+.cross-header {
+  display: grid;
+  grid-template-columns: 200px 1fr 60px;
+  gap: 16px;
+  padding: 8px 22px;
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+  background: var(--off);
+}
+.cross-row {
+  display: grid;
+  grid-template-columns: 200px 1fr 60px;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 22px;
+  border-bottom: 1px solid var(--stone);
+  font-size: 13px;
+}
+.cross-row:last-child { border-bottom: none; }
+.cross-row:hover { background: var(--off); }
+.cross-domain { font-family: var(--mono); font-size: 12px; color: var(--blue); }
+.cross-sites { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cross-count { font-family: var(--mono); font-size: 12px; color: var(--ink); font-weight: 500; text-align: right; }
+
+/* Recommendations */
+.rec-row {
+  display: flex;
+  gap: 16px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--stone);
+  align-items: flex-start;
+}
+.rec-row:last-child { border-bottom: none; }
+.rec-sev { flex-shrink: 0; width: 6px; height: 6px; border-radius: 50%; margin-top: 6px; }
+.sev-high   { background: var(--red); }
+.sev-medium { background: var(--amber); }
+.sev-low    { background: var(--green); }
+.rec-title { font-size: 13px; font-weight: 600; margin-bottom: 3px; }
+.rec-desc { font-size: 13px; color: var(--muted); line-height: 1.55; }
+
+.reset-btn {
+  font-family: var(--sans);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+  background: none;
+  border: 1px solid var(--border);
+  padding: 6px 14px;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.reset-btn:hover { border-color: var(--ink); color: var(--ink); }
+
+@media (max-width: 700px) {
+  .hero-h1 { font-size: 32px; }
+  .stats-row { grid-template-columns: 1fr 1fr; }
+  .grid2 { grid-template-columns: 1fr; }
+  .t-row { grid-template-columns: 14px 1fr auto; }
+  .t-risk { display: none; }
+  .cross-header, .cross-row { grid-template-columns: 140px 1fr; }
+  .cross-count { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="wrap">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-name">PrivacyLens</span>
+        <!-- <span class="brand-tag"></span> -->
+      </div>
+      <!-- <div class="topbar-right">v1.0 &nbsp;·&nbsp; Shriya &amp; Chetasi</div> -->
+    </div>
+  </div>
+</div>
+
+<div class="hero">
+  <div class="wrap">
+    <div class="hero-eyebrow">Browser Privacy Analyzer</div>
+    <h1 class="hero-h1">What is this website<br><em>doing behind your back?</em></h1>
+    <p class="hero-sub">Enter any URL to reveal third-party trackers, cookie risks, browser fingerprinting, and cross-site surveillance.</p>
+    <div class="url-row">
+      <div class="url-prefix">https://</div>
+      <input class="url-input" id="urlInput" type="text" placeholder="example.com" value="" />
+      <button class="scan-btn" id="scanBtn">Analyze →</button>
+    </div>
+  </div>
+</div>
+
+<div class="pipeline-strip" id="pipelineStrip">
+  <div class="wrap">
+    <div class="pipe-label">Running pipeline</div>
+    <div class="pipe-steps" id="pipeSteps"></div>
+  </div>
+</div>
+
+<div class="dashboard" id="dashboard">
+  <div class="wrap">
+
+    <div class="dash-meta">
+      <div>
+        <div class="dash-domain" id="dashDomain"></div>
+        <div class="dash-title">Privacy Analysis Report</div>
+        <div class="dash-time" id="dashTime"></div>
+      </div>
+      <div style="display:flex;align-items:flex-start;gap:12px">
+        <div class="risk-pill" id="riskPill">
+          <div class="risk-score-block">
+            <div class="risk-score-num" id="riskNum">—</div>
+            <div class="risk-score-denom">/100</div>
+          </div>
+          <div class="risk-verdict">
+            <div class="risk-verdict-label">Risk level</div>
+            <div class="risk-verdict-val" id="riskLabel">—</div>
+          </div>
+        </div>
+        <button class="reset-btn" onclick="resetScan()">← New scan</button>
+      </div>
+    </div>
+
+    <div class="section-label" style="margin-top:0">Overview</div>
+    <div class="stats-row" id="statsRow"></div>
+
+    <div class="section-label">Trackers &amp; Cookies</div>
+    <div class="grid2">
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Detected Trackers</span>
+          <span class="panel-count" id="trackerCount">—</span>
+        </div>
+        <div id="trackerBody"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Cookie Analysis</span>
+          <span class="panel-count" id="cookieCount">—</span>
+        </div>
+        <div id="cookieBody"></div>
+      </div>
+    </div>
+    <div class="grid2" style="margin-bottom:28px">
+      <div class="panel">
+        <div class="panel-head"><span class="panel-title">Tracker Categories</span></div>
+        <div class="cat-bars" id="catBars"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head"><span class="panel-title">Risk Breakdown</span></div>
+        <div id="riskRows"></div>
+      </div>
+    </div>
+
+    <div class="section-label">Cross-Site Tracking</div>
+    <div class="grid2-full" style="margin-bottom:28px">
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Cross-Site Tracker Index</span>
+          <span class="panel-count" id="crossCount">—</span>
+        </div>
+        <div id="crossBody"></div>
+      </div>
+    </div>
+
+    <div class="section-label">Recommendations</div>
+    <div class="grid2-full">
+      <div class="panel">
+        <div class="panel-head"><span class="panel-title">What you can do</span></div>
+        <div id="recBody"></div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<script>
+const TRACKER_DB = {
+  'google-analytics.com':  { name:'Google Analytics',   category:'analytics',    risk:3 },
+  'googletagmanager.com':  { name:'Google Tag Manager', category:'analytics',    risk:3 },
+  'doubleclick.net':       { name:'DoubleClick',        category:'ads',          risk:5 },
+  'googlesyndication.com': { name:'Google AdSense',     category:'ads',          risk:4 },
+  'adnxs.com':             { name:'AppNexus',           category:'ads',          risk:5 },
+  'facebook.com':          { name:'Facebook Pixel',     category:'social',       risk:5 },
+  'connect.facebook.net':  { name:'Facebook SDK',       category:'social',       risk:5 },
+  'twitter.com':           { name:'Twitter Analytics',  category:'social',       risk:3 },
+  'linkedin.com':          { name:'LinkedIn Insight',   category:'social',       risk:4 },
+  'hotjar.com':            { name:'Hotjar',             category:'fingerprint',  risk:4 },
+  'mouseflow.com':         { name:'Mouseflow',          category:'fingerprint',  risk:4 },
+  'quantserve.com':        { name:'Quantcast',          category:'fingerprint',  risk:5 },
+  'scorecardresearch.com': { name:'Scorecard Research', category:'fingerprint',  risk:4 },
+  'mixpanel.com':          { name:'Mixpanel',           category:'analytics',    risk:3 },
+  'segment.com':           { name:'Segment',            category:'analytics',    risk:3 },
+  'amplitude.com':         { name:'Amplitude',          category:'analytics',    risk:3 },
+  'chartbeat.com':         { name:'Chartbeat',          category:'analytics',    risk:2 },
+  'newrelic.com':          { name:'New Relic',          category:'analytics',    risk:2 },
+  'rubiconproject.com':    { name:'Rubicon Project',    category:'ads',          risk:5 },
+  'criteo.com':            { name:'Criteo',             category:'ads',          risk:5 },
+};
+const CROSS_SITE_DB = {
+  'google-analytics.com': ['YouTube','Reddit','NYT','BBC','CNN','Forbes','Medium','TechCrunch'],
+  'googletagmanager.com': ['YouTube','Reddit','NYT','BBC','Forbes','Medium'],
+  'doubleclick.net':      ['YouTube','Gmail','NYT','CNN','ESPN','Wired','Slate'],
+  'facebook.com':         ['Instagram','WhatsApp','Etsy','Airbnb','CNN','TechCrunch'],
+  'hotjar.com':           ['Shopify stores','Mailchimp','HubSpot','Intercom'],
+  'segment.com':          ['Slack','Notion','Intercom','Figma','Stripe'],
+  'criteo.com':           ['Amazon','Walmart','Best Buy','Target','Expedia'],
+  'rubiconproject.com':   ['The Guardian','HuffPost','Business Insider','Vox'],
+};
+const CAT_COLORS = { analytics:'#3b6fd4', ads:'#c0392b', social:'#1e7e4a', fingerprint:'#c97b1a' };
+const STEPS = ['Website Scanner','Request Interceptor','Tracker Detector','Cookie Analyzer','Cross-site DB','Risk Analyzer','Dashboard'];
+
+function simulate(url) {
+  const domain = url.replace(/https?:\/\//,'').split('/')[0];
+  let seed = domain.split('').reduce((a,c)=>a+c.charCodeAt(0),42);
+  const rng = ()=>{ seed=(seed*16807)%2147483647; return (seed-1)/2147483646; };
+  const keys = Object.keys(TRACKER_DB);
+  const n = 3+Math.floor(rng()*7);
+  const trackers = [...keys].sort(()=>rng()-0.5).slice(0,n).map(d=>({domain:d,...TRACKER_DB[d]}));
+  const pool = [
+    {name:'_ga',party:'3rd',secure:false,persistent:true},
+    {name:'_gid',party:'3rd',secure:false,persistent:false},
+    {name:'__fb_token',party:'3rd',secure:true,persistent:true},
+    {name:'session_id',party:'1st',secure:true,persistent:false},
+    {name:'user_pref',party:'1st',secure:false,persistent:true},
+    {name:'csrf_token',party:'1st',secure:true,persistent:false},
+    {name:'_hjid',party:'3rd',secure:false,persistent:true},
+    {name:'__utm_src',party:'3rd',secure:false,persistent:true},
+    {name:'remember_me',party:'1st',secure:true,persistent:true},
+    {name:'ab_variant',party:'1st',secure:false,persistent:true},
+  ];
+  const cookies = [...pool].sort(()=>rng()-0.5).slice(0,4+Math.floor(rng()*5));
+  const crossSite = trackers.filter(t=>CROSS_SITE_DB[t.domain]).map(t=>({domain:t.domain,sites:CROSS_SITE_DB[t.domain]}));
+  const tR = Math.min(40,trackers.reduce((s,t)=>s+t.risk*3,0));
+  const cR = Math.min(20,cookies.filter(c=>c.party==='3rd').length*4);
+  const fR = trackers.some(t=>t.category==='fingerprint')?18:4;
+  const xR = Math.min(20,crossSite.length*5);
+  const total = tR+cR+fR+xR;
+  return { url, domain, trackers, cookies, crossSite,
+    blocked: n+Math.floor(rng()*4), totalRequests: 22+Math.floor(rng()*35),
+    risk:{ trackers:tR, cookies:cR, fingerprinting:fR, crossSite:xR, total, level:total>60?'high':total>35?'medium':'low' } };
+}
+
+const sleep = ms=>new Promise(r=>setTimeout(r,ms));
+
+function buildPipeline(){
+  document.getElementById('pipeSteps').innerHTML = STEPS.map((s,i)=>`
+    <div class="pipe-step" id="ps${i}">
+      ${i>0?'<div class="pipe-arrow"></div>':''}
+      <div class="pipe-node">
+        <span class="pipe-node-num">${String(i+1).padStart(2,'0')}</span>
+        <span class="pipe-node-name">${s}</span>
+      </div>
+    </div>`).join('');
+}
+
+async function startScan(){
+  let raw = document.getElementById('urlInput').value.trim();
+  if(!raw) return;
+
+  if(!/^https?:\/\//.test(raw)) raw='https://'+raw;
+
+  document.getElementById('scanBtn').disabled=true;
+  document.getElementById('dashboard').classList.remove('show');
+
+  buildPipeline();
+  document.getElementById('pipelineStrip').classList.add('show');
+
+  const delays=[650,750,900,800,700,850,500];
+
+  for(let i=0;i<STEPS.length;i++){
+    document.getElementById(`ps${i}`).classList.add('active');
+    await sleep(delays[i]);
+    document.getElementById(`ps${i}`).classList.remove('active');
+    document.getElementById(`ps${i}`).classList.add('done');
+  }
+
+  try {
+    const response = await fetch("http://localhost:3000/analyze", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json"
+      },
+      body: JSON.stringify({ url: raw })
+    });
+
+    const result = await response.json();
+
+    if (!result.success) {
+      alert("Error: " + result.error);
+      return;
+    }
+
+    const r = result.data;
+
+    render(r);
+
+  } catch (err) {
+    alert("Backend not running!");
+    console.error(err);
+  }
+
+  document.getElementById('pipelineStrip').classList.remove('show');
+  document.getElementById('dashboard').classList.add('show');
+  document.getElementById('scanBtn').disabled=false;
+}
+
+
+  
+function resetScan(){ document.getElementById('dashboard').classList.remove('show'); }
+
+function render(r){
+  document.getElementById('dashDomain').textContent=r.url;
+  document.getElementById('dashTime').textContent='Scanned '+new Date().toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'});
+  const pill=document.getElementById('riskPill');
+  pill.className=`risk-pill ${r.risk.level}`;
+  document.getElementById('riskNum').textContent=r.risk.total;
+  document.getElementById('riskLabel').textContent=r.risk.level==='high'?'High risk':r.risk.level==='medium'?'Medium risk':'Low risk';
+
+  document.getElementById('statsRow').innerHTML=[
+    {n:r.trackers.length,l:'Trackers detected'},
+    {n:r.cookies.length,l:'Cookies set'},
+    {n:r.blockedRequests || 0,l:'Requests blocked'},
+   {n:(r.crossSiteData || []).length,l:'Cross-site trackers'},
+  ].map(s=>`<div class="stat-cell"><div class="stat-n">${s.n}</div><div class="stat-l">${s.l}</div></div>`).join('');
+
+  document.getElementById('trackerCount').textContent=r.trackers.length+' found';
+  document.getElementById('trackerBody').innerHTML=r.trackers.map(t=>`
+    <div class="t-row">
+      <div class="t-dot" style="background:${CAT_COLORS[t.category]}"></div>
+      <div><div class="t-name">
+  ${t.name} 
+  <span style="font-size:11px;color:gray">(${t.requests || 1} req)</span>
+</div><div class="t-domain">${t.domain}</div></div>
+      <div class="t-cat cat-${t.category}">${t.category}</div>
+      <div class="t-risk">${'●'.repeat(t.risk)}${'○'.repeat(5-t.risk)}</div>
+    </div>`).join('');
+
+  document.getElementById('cookieCount').textContent=r.cookies.length+' cookies';
+  document.getElementById('cookieBody').innerHTML=r.cookies.map(c=>`
+    <div class="c-row">
+      <div class="c-name">${c.name}</div>
+      <span class="c-tag ${c.party==='3rd'?'tag-3rd':'tag-1st'}">${c.party === '3rd' ? 'Third-party' : 'First-party'}</span>
+      <span class="c-tag ${c.secure?'tag-sec':'tag-ins'}">${c.secure?'Secure':'Insecure'}</span>
+      <span class="c-tag ${c.persistent?'tag-per':'tag-ses'}">${c.persistent?'Persistent':'Session'}</span>
+    </div>`).join('');
+
+  const cats={};
+  r.trackers.forEach(t=>{cats[t.category]=(cats[t.category]||0)+1;});
+  const maxC=Math.max(...Object.values(cats),1);
+  document.getElementById('catBars').innerHTML=Object.entries(cats).sort((a,b)=>b[1]-a[1]).map(([cat,n])=>`
+    <div class="cat-bar-row">
+      <div class="cat-bar-lbl">${cat}</div>
+      <div class="cat-bar-track"><div class="cat-bar-fill" style="width:${(n/maxC)*100}%;background:${CAT_COLORS[cat]}"></div></div>
+      <div class="cat-bar-n">${n}</div>
+    </div>`).join('');
+
+  const factors=[
+    {name:'Trackers',      score:r.risk.trackers,      max:40, color:'#3b6fd4'},
+    {name:'Cookies',       score:r.risk.cookies,       max:20, color:'#1e7e4a'},
+    {name:'Fingerprinting',score:r.risk.fingerprinting,max:20, color:'#c97b1a'},
+    {name:'Cross-site',    score:r.risk.crossSite,     max:20, color:'#c0392b'},
+  ];
+  document.getElementById('riskRows').innerHTML=factors.map(f=>`
+    <div class="risk-row">
+      <div class="risk-row-name">${f.name}</div>
+      <div class="risk-track"><div class="risk-fill" style="width:${(f.score/f.max)*100}%;background:${f.color}"></div></div>
+      <div class="risk-row-val">${f.score}/${f.max}</div>
+    </div>`).join('');
+const crossData = r.crossSiteData || [];
+
+if (!crossData.length) {
+  document.getElementById('crossBody').innerHTML =
+    '<div style="padding:20px;color:gray">No cross-site trackers yet. Scan more websites.</div>';
+} else {
+  document.getElementById('crossBody').innerHTML = `
+    <div class="cross-header">
+      <div>Tracker domain</div>
+      <div>Also seen on</div>
+      <div style="text-align:right">Sites</div>
+    </div>
+    ${crossData.map(c => `
+      <div class="cross-row">
+        <div class="cross-domain">${c.tracker_domain}</div>
+        <div class="cross-sites">
+          ${c.sites ? c.sites.split(',').slice(0,3).join(', ') : 'Multiple sites'}
+        </div>
+        <div class="cross-count">${c.site_count}</div>
+      </div>
+    `).join('')}
+  `;
+}
+  if(!r.crossSiteData.length){
+    document.getElementById('crossBody').innerHTML='<div style="padding:20px 22px;font-size:13px;color:var(--muted)">No cross-site trackers identified in this scan.</div>';
+  } else {
+    document.getElementById('crossBody').innerHTML = `
+  <div class="cross-header">
+    <div>Tracker domain</div>
+    <div>Also seen on</div>
+    <div style="text-align:right">Sites</div>
+  </div>
+  ${r.crossSiteData.map(c => `
+    <div class="cross-row">
+      <div class="cross-domain">${c.tracker_domain}</div>
+      <div class="cross-sites">Seen across multiple sites</div>
+      <div class="cross-count">${c.site_count}</div>
+    </div>
+  `).join('')}
+`;
+  }
+
+  const recs=[];
+  if(r.trackers.some(t=>t.category==='fingerprint'))
+    recs.push({sev:'high',title:'Browser fingerprinting detected',desc:'Canvas and audio APIs are being used to identify your device without cookies. Use Firefox with resistFingerprinting=true, or switch to Brave Browser.'});
+  if(r.crossSiteData.length>=2)
+    recs.push({sev:'high',title:'Pervasive cross-site tracking',desc:'Multiple trackers here also appear on many other sites, enabling behavioral profiling across the web. Install uBlock Origin or Privacy Badger.'});
+  if(r.cookies.some(c=>c.party==='3rd'))
+    recs.push({sev:'medium',title:'Block third-party cookies',desc:'Your browser is accepting cookies from external domains. Enable "Block third-party cookies" in your browser privacy settings.'});
+  if(r.cookies.some(c=>!c.secure))
+    recs.push({sev:'medium',title:'Insecure cookies present',desc:'Some cookies are missing the Secure flag and may be transmitted without encryption, making them vulnerable to interception on the network.'});
+  if(r.trackers.some(t=>t.category==='ads'&&t.risk>=4))
+    recs.push({sev:'medium',title:'High-risk ad network trackers',desc:'Ad networks like DoubleClick and AppNexus are tracking your behavior for ad targeting. Consider using an ad blocker and opting out via youradchoices.com.'});
+  if(!recs.length)
+    recs.push({sev:'low',title:'No critical issues found',desc:'This site has a low privacy risk score. Standard browser privacy settings should be sufficient.'});
+
+  document.getElementById('recBody').innerHTML=recs.map(rec=>`
+    <div class="rec-row">
+      <div class="rec-sev sev-${rec.sev}"></div>
+      <div><div class="rec-title">${rec.title}</div><div class="rec-desc">${rec.desc}</div></div>
+    </div>`).join('');
+}
+document.getElementById("scanBtn").addEventListener("click", startScan);
+</script>
+</body>
+</html>
