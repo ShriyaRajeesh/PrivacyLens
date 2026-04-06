@@ -474,7 +474,7 @@ body {
     <div class="url-row">
       <div class="url-prefix">https://</div>
       <input class="url-input" id="urlInput" type="text" placeholder="example.com" value="" />
-      <button class="scan-btn" id="scanBtn">Analyze →</button>
+      <button type="button" class="scan-btn" id="scanBtn">Analyze →</button>
     </div>
   </div>
 </div>
@@ -818,7 +818,10 @@ if (!crossData.length) {
       <div><div class="rec-title">${rec.title}</div><div class="rec-desc">${rec.desc}</div></div>
     </div>`).join('');
 }
-document.getElementById("scanBtn").addEventListener("click", startScan);
+document.getElementById("scanBtn").addEventListener("click", (e) => {
+  e.preventDefault();
+  startScan();
+});
 </script>
 </body>
 </html>
